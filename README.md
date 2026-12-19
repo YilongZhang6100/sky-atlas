@@ -46,5 +46,6 @@ Details are in `LICENSE-data.txt`.
 
 ## Credits
 
-Built by Yilong Zhang with the AI agents Codex and Claude at a workshop on AI
-agents in mathematics. Positions were checked independently against JPL Horizons.
+Created by Yilong Zhang, with the AI agents Codex and Claude, during the workshop
+"AI-assisted coding for Mathematical Exploration" at ICERM, December 11–13, 2026.
+Positions were checked independently against JPL Horizons.
