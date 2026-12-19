@@ -1,0 +1,92 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sky Atlas</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0a1520;color:#e5e9e9;font:16px/1.5 "Source Sans 3",system-ui,sans-serif}header,main,footer{max-width:1240px;margin:auto;padding:16px 4vw}header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #344451;color:#b3c9cd}header b{font:24px Georgia;color:#fff}header b span{color:#edbf79}.intro{display:flex;justify-content:space-between;align-items:end;gap:1em;margin:10px 0 20px}h1,h2{font:normal clamp(32px,5vw,58px)/1.1 Georgia;margin:0}h2{font-size:27px}.intro p{margin:6px 0;color:#b9c9cb}.layout{display:grid;grid-template-columns:minmax(0,1fr) 285px;gap:18px}.chart,aside{border:1px solid #314556;border-radius:16px;background:#101e2b}.chart{align-self:start;overflow:hidden;position:relative;background:radial-gradient(ellipse,#142d43,#06111f 80%)} #map{display:block;width:100%;height:clamp(410px,62vh,700px);touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.bar{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;border-top:1px solid #344451;gap:8px}.muted,footer{color:#afc1c8;font-size:14px}aside{padding:22px}aside section+section{border-top:1px solid #344451;margin-top:20px;padding-top:16px}button,select{font:inherit;background:#182d3c;color:#e6edf0;border:1px solid #4a616e;border-radius:7px;padding:6px 10px;cursor:pointer}button[aria-pressed=true]{background:#ebc991;color:#1a232a;border-color:#ebc991}button:hover,select:hover{border-color:#ebc991}select{width:100%;margin-top:8px}button:focus-visible,canvas:focus-visible,select:focus-visible{outline:3px solid #ffd48b;outline-offset:-3px}label{display:block;margin:8px 0}input{accent-color:#e3bc7b}aside p{margin:8px 0 14px}aside a{color:#a8d6ca}article:not(:has(#source[hidden])){border-left:2px solid #709e92;padding-left:12px;margin:14px 0}#history{font-size:15px}select{min-width:0}aside{min-width:0}.key{color:#edc688}.toolbar{white-space:nowrap}footer a{color:#c9d9dc}@media(max-width:800px){.layout{grid-template-columns:1fr}.intro{display:block}.intro .muted{margin-top:12px}header{font-size:14px} #map{height: min(95vw,520px)}.bar{flex-wrap:wrap}}
+.clockbar{padding:12px 18px;background:#101e2b;border-bottom:1px solid #344451}.clockrow,.ticks{display:flex;align-items:center;justify-content:space-between}.clockrow label{margin:0;color:#afc1c8;font-size:13px}.clockrow strong{font-size:clamp(13px,2vw,17px)}.clockbar input{display:block;width:100%;margin:10px 0 0}.ticks{color:#b7ccd3;font-size:12px}.clockrow button{min-width:84px}#stamp{font-variant-numeric:tabular-nums}
+.settings{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin:6px 0 20px}
+.settings label{margin:0;color:#b7ccd3;font-size:14px}
+.settings select,.settings input{display:block;width:100%;margin-top:5px;min-height:41px;min-width:0}
+.settings input{font:16px system-ui;background:#182d3c;border:1px solid #4a616e;
+ color:#e6edf0;border-radius:7px;padding:6px 10px;color-scheme:dark}
+.settings form:not([hidden]){display:flex;gap:8px;align-items:end;flex-wrap:wrap}
+.settings button{min-height:41px}
+#custom label{width:145px}
+#notice:empty{display:none}
+.eclipse-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#peak{font-size:14px;margin-top:10px}
+#discs{width:90px;height:60px;margin:6px 0 0 auto}
+#event{color:#ffce84;margin-left:8px}
+#coordinates{white-space:pre}
+#zone{color:#96b5c2}
+h1{font-size:clamp(30px,4vw,44px)}
+@media(max-width:650px){
+ .settings{gap:10px}.settings form,.settings>label,#time-window label{width:100%}
+ #custom label{flex:1;min-width:110px}
+ .settings button{flex-grow:1}.intro{margin:0 0 12px}
+ #stamp{display:block}.clockbar{padding:10px}
+}
+.observer-choice,.time-actions,.map-row{display:flex;gap:8px;align-items:end;flex-wrap:wrap}
+.time-actions{flex-wrap:nowrap}
+.clockrow{flex-wrap:wrap;gap:8px}
+#live::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#8fb5bf;margin-right:7px}
+#live[aria-pressed=true]{background:#a3e4ca;border-color:#a3e4ca}
+#live[aria-pressed=true]::before{background:#196651}
+#locations{width:min(940px,96vw);max-width:96vw;padding:18px;background:#101e2b;color:#e6edf0;border:1px solid #496474;border-radius:16px}
+#locations::backdrop{background:rgba(2,9,16,.78)}
+.map-row{align-items:center;justify-content:space-between}
+#locations p{margin:8px 0 12px}#locations button{min-height:38px}
+#earth{display:block;width:100%;aspect-ratio:2;touch-action:none;cursor:crosshair;background:#091b2c;border-radius:8px;margin:12px 0;outline-offset:2px}
+#earth.dragging{cursor:grabbing}
+#choice{color:#f2cf91;font-size:18px}
+#use-location{background:#ebc991;color:#182d3c}
+#nearby{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+#nearby:empty{display:none}
+#nearby button{font-size:14px;padding:4px 8px}
+#locations .muted{font-size:14px}
+@media(max-width:650px){
+  .observer-choice{width:100%}.observer-choice label{flex:1;min-width:130px}
+  .observer-choice button{flex:0 0 auto}
+  #locations{padding:12px}#locations button{font-size:14px}
+  #locations h2{font-size:23px}
+  #earth{aspect-ratio:1.6}
+  #time-window label{min-width:0}
+}
+</style>
+<header><b><span>✧</span> Sky Atlas</b><span id="coordinates"></span></header>
+  <dialog id="locations" aria-labelledby="map-title">
+    <div class="map-row"><h2 id="map-title">Choose a location</h2>
+      <button type="button" id="close-map" aria-label="Close map">✕</button>
+    </div>
+    <p id="map-help" class="muted">Pick a city dot or tap anywhere for coordinates in UTC. Drag to pan and scroll to zoom.</p>
+    <div class="map-row">
+      <div><button id="world-view">World</button> <button id="us-view">US mainland</button></div>
+      <div><button id="earth-out" aria-label="Zoom out on world map">−</button>
+        <button id="earth-in" aria-label="Zoom in on world map">+</button></div>
+    </div>
+    <canvas id="earth" aria-label="World map with selectable cities" aria-describedby="map-help"></canvas>
+    <div id="nearby"></div>
+    <div class="map-row"><div aria-live="polite"><strong id="choice"></strong>
+      <div class="muted" id="choice-info"></div></div>
+      <button id="use-location">Use location</button>
+    </div>
+  </dialog>
+<main>
+<div class="intro"><h1>24 hours over <span id="place"></span></h1></div>
+<div class="settings">
+  <div class="observer-choice">
+    <label>Observer<select id="city"></select></label>
+    <button type="button" id="open-map" aria-haspopup="dialog">World map</button>
+  </div>
+  <form id="custom" hidden>
+    <label>Latitude (+ north)<input id="latitude" type="number" step="any" min="-90" max="90" required></label>
+    <label>Longitude (+ east)<input id="longitude" type="number" step="any" min="-180" max="180" required></label>
+    <button>Apply location</button>
+  </form>
+  <form id="time-window">
+    <label>Start · <span id="zone"></span><input id="start" type="datetime-local" required
+      min="1900-01-01T00:00" max="2100-12-31T23:59"></label>
+    <button>Set start</button>
+    <button id="now" type="button">Start now</button>
+  </form>
+</div>
+<p class="muted" id="notice" role="status"></p>
+<div class="layout"><div class="chart"><div class="clockbar"><div class="clockrow"><div><label for="time">Local sky</label><strong id="stamp"></strong><span id="event"></span></div><div class="time-actions"><button id="live" type="button" aria-pressed="false" aria-label="Live" title="Follow the current time, updated every second">Live</button><button id="play" type="button" title="Advance 30 minutes per second">▶ Play</button></div></div><input type="range" id="time" min="0" max="1440" step="1" value="0" aria-describedby="stamp"><div class="ticks" aria-hidden="true"><span>Start</span><span>+6 h</span><span>+12 h</span><span>+18 h</span><span>+24 h</span></div><div class="eclipse-row"><button id="peak" hidden></button><canvas id="discs" width="180" height="120" hidden aria-label="Magnified solar eclipse, zenith up"></canvas></div></div><canvas id="map" tabindex="0" aria-label="Sky map. Drag or use arrow keys to look around. Use the figure menu to locate a pattern."></canvas><div class="bar"><span class="muted">Drag to look around · Arrow keys to turn</span><span class="toolbar"><button id="minus" aria-label="Zoom out">−</button> <button id="plus" aria-label="Zoom in">+</button> <button id="reset">Whole sky</button></span></div></div><aside><section><h2>Sky tradition</h2><p class="muted">See how people group the same stars.</p><button id="western" aria-pressed="true">Western</button> <button id="chinese" aria-pressed="false">Chinese</button></section><section><label for="fig">Find a figure above the horizon</label><select id="fig"></select><label for="star">Find a star above the horizon</label><select id="star"></select><p class="muted">Tap a star to identify it. Zoom in for more names.</p><article aria-live="polite"><strong id="object"></strong><p id="lesson" class="muted"></p><p id="history"></p><a id="source" hidden>Historical source ↗</a></article><button id="dipper">Explore the Dipper</button></section><section><label for="body">Solar system</label><select id="body"></select><p id="body-info" class="muted" aria-live="polite"></p><label><input id="planets" type="checkbox" checked> Moon and planets</label><label><input id="galaxy" type="checkbox" checked> Milky Way · 银河</label></section><section><label><input id="lines" type="checkbox" checked> Figure lines</label><label><input id="labels" type="checkbox" checked> Figure names</label><label><input id="star-labels" type="checkbox" checked> Star names</label><label><input id="ecliptic" type="checkbox" checked> <span id="ecliptic-name">Ecliptic</span></label><p class="muted">The dashed amber arc traces the Sun’s annual path among the stars.</p><div id="western-guide"><details><summary>Where is Orion?</summary><p class="muted"><span id="orion-info"></span></p></details></div><div id="chinese-guide" hidden><label><input id="mansions" type="checkbox" checked> 二十八宿 · Lunar mansions</label><p class="muted">Green lines trace the meridians of the defining stars. Near the equator, some mansion names cluster at the horizon. Choose a figure to see which sector contains its label.</p></div></section><section><span class="key"><span id="sun-state">☉ &nbsp; Daylight hidden</span></span><p class="muted">The map suppresses daylight and twilight so you can follow the stars throughout the day. Marker sizes are enlarged. During a solar eclipse, the close-up shows the Sun and Moon at their relative sizes, with the zenith up. The gold rim is your horizon. In the whole-sky view, the center is directly overhead.</p></section></aside></div></main><footer>World map from <a href="https://www.naturalearthdata.com/">Natural Earth</a>. Milky Way contours, star positions and pattern drawings from <a href="https://github.com/ofrohn/d3-celestial">D3-Celestial</a>. Galaxy contours by José R. Vieira (Milky Way Outline Catalog). Positions and eclipse times use <a href="https://github.com/cosinekitty/astronomy">Astronomy Engine 2.1.19</a> at sea level with an airless horizon. City clocks follow local time. Custom coordinates use UTC. Live follows the device clock each second. Play advances 30 minutes per second. Mansion meridians use J2000 catalogue coordinates and the defining stars in <a href="https://github.com/Stellarium/stellarium/blob/master/skycultures/chinese/index.json">Stellarium’s Chinese sky culture</a>. Cultural notes and catalogue classifications adapted from the Stellarium team, Karrie Berglund and Sun Shuwei (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>).</footer><script src="sky.js"></script><script src="astronomy.browser.min.js"></script><script src="observer.js"></script><script src="atlas.js"></script><script src="geography.js"></script><script src="world.js"></script></html>
