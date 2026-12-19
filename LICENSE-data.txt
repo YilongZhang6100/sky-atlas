@@ -19,3 +19,15 @@ https://github.com/Stellarium/stellarium/tree/082db163f5a5339d1c69dbf30aa9cd28a2
 Western constellation descriptions use the introductory paragraph for each
 figure. Chinese entries combine region and primary-star counts with original
 explanations. The star selector also uses the D3-Celestial name catalogues.
+
+Simplified Chinese introductions to the Western figures are adapted from
+Stellarium's zh_CN translation contributors under the same CC BY-SA 4.0 terms:
+https://github.com/Stellarium/stellarium/blob/082db163f5a5339d1c69dbf30aa9cd28a20d65a6/po/stellarium-skycultures-descriptions/zh_CN.po
+
+Map outlines and some city coordinates are derived from Natural Earth 5.1.2
+(public domain, 1:50m boundaries and 1:10m populated places). City positions
+are approximate centers, with additional manual entries.
+https://www.naturalearthdata.com/
+
+Astronomy Engine 2.1.19 by Don Cross is distributed under the MIT license.
+See the notice in astronomy.browser.min.js.

@@ -46,7 +46,7 @@ function drawWorld(){
     .filter(({xy:[x,y]})=>x>=0&&x<=w&&y>=0&&y<=h);
   if(candidate[0]==='Custom location')markers.push({city:candidate,xy:mapXY(candidate[1],candidate[2])});
   const priority=city=>city===hoverCity?3:city===candidate?2:
-    ['Atlanta','Seattle','Los Angeles','Chicago','New York','Dallas','Miami'].includes(city[0])?1:0;
+    ['Atlanta','Seattle','Los Angeles','Chicago','New York','Dallas','Miami','Beijing','Shanghai','Guangzhou','Chengdu','Urumqi','Tokyo','Delhi','London','Sydney'].includes(city[0])?1:0;
   markers.sort((a,b)=>priority(b.city)-priority(a.city));
   for(const {city,xy} of [...markers].reverse()){
     const highlight=city===candidate||city===hoverCity;
@@ -60,7 +60,7 @@ function drawWorld(){
   cityLabels=[];
   for(const {city,xy:[x,y]} of markers){
     const important=priority(city)>=2;
-    const name=city[0];
+    const name=cityName(city[0]);
     g.font=important?'bold 14px system-ui':'12px system-ui';
     const length=g.measureText(name).width;
     const left=x+length+12>w?x-length-10:x+9;
@@ -95,7 +95,7 @@ function zoomMap(factor,x=earth.clientWidth/2,y=earth.clientHeight/2){
 function preview(city){
   candidate=city;
   const [name,lat,lon,zone]=city;
-  el('choice').textContent=name;
+  el('choice').textContent=cityName(name);
   el('choice-info').textContent=lat.toFixed(3)+'°, '+lon.toFixed(3)+'° · '+zone.replaceAll('_',' ');
   drawWorld();
 }
@@ -119,7 +119,7 @@ function pointAt(x,y){
   if(nearby.length){
     for(const city of [...nearby.slice(0,6).map(m=>m.city),exact]){
       const button=document.createElement('button');
-      button.textContent=city===exact?'Exact point':city[0];
+      button.textContent=city===exact?tr('Exact point','精确坐标'):cityName(city[0]);
       button.onclick=()=>preview(city);
       options.append(button);
     }
@@ -143,6 +143,7 @@ el('use-location').onclick=()=>{
   picker.close();
 };
 el('world-view').onclick=()=>viewMap(0,0,1);
+el('china-view').onclick=()=>viewMap(35,105,4.3);
 el('us-view').onclick=()=>viewMap(38,-96,5.3);
 el('earth-in').onclick=()=>zoomMap(2);
 el('earth-out').onclick=()=>zoomMap(.5);

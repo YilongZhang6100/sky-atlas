@@ -2,6 +2,7 @@
 import json
 import re
 from urllib.request import urlopen
+from babel.messages.pofile import read_po
 
 revision = '082db163f5a5339d1c69dbf30aa9cd28a20d65a6'
 source = f'https://raw.githubusercontent.com/Stellarium/stellarium/{revision}/skycultures/'
@@ -10,9 +11,19 @@ source = f'https://raw.githubusercontent.com/Stellarium/stellarium/{revision}/sk
 def histories(layers, western_ids, modern_index):
     modern = urlopen(source+'modern/description.md').read().decode()
     sections = dict(re.findall(r'^##### (.+)\n\s*\n([^\n]+)', modern, re.M))
+    translations = f'https://raw.githubusercontent.com/Stellarium/stellarium/{revision}/po/stellarium-skycultures-descriptions/zh_CN.po'
+    prefix = 'Description of Modern constellation '
+    with urlopen(translations) as stream:
+        messages = read_po(stream)
+    paragraphs = {comment.removeprefix(prefix): message.string.split('\n')[0]
+                  for message in messages for comment in message.auto_comments
+                  if comment.startswith(prefix)}
+    western_zh = {}
     western = {}
     for obj in modern_index['constellations']:
         text = sections[obj['common_name']['english']]
+        translated = paragraphs[obj['common_name']['english']]
+        western_zh[obj['id'].split()[-1]] = re.sub(r'\s*\[#\d+\]|[_*]', '', translated).strip()
         western[obj['id'].split()[-1]] = re.sub(r'\s*\[#\d+\]|[_*]', '', text).strip()
 
     chinese = urlopen(source+'chinese/description.md').read().decode()
@@ -28,6 +39,19 @@ def histories(layers, western_ids, modern_index):
         elif primary != '/':
             entries.append((name.split('(')[0], region, region_en, primary))
     eastern = []
+    eastern_zh = []
+    regions = {
+        '紫微垣': '紫微垣环绕北天极，象征天帝的宫室和内廷。',
+        '太微垣': '太微垣象征天帝处理政务的朝廷，群臣与官员各有对应的星官。',
+        '天市垣': '天市垣象征人间的市场，设有垣墙、店铺和度量器具。',
+        '近南极星区': '明末，天文学家参照欧洲星图，在南天极附近增设了一批星官。'
+    }
+    stories = {
+        '北斗': '四星为斗魁，三星为斗柄。古人观察斗柄在黄昏时的指向来辨别季节。',
+        '织女': '织女一是这个星官中最亮的星。七夕传说中，织女与牛郎隔着银河相望，每年在鹊桥相会。',
+        '河鼓': '河鼓象征银河边的战鼓，居中的河鼓二就是七夕传说中的牛郎星。',
+        '勾陈': '勾陈一就是今天的北极星，位于北天极附近。'
+    }
     for title, _, _ in layers[1]:
         native, gloss = title.split(' · ', 1)
         name, _, qualifier = native.partition('(')
@@ -57,7 +81,12 @@ def histories(layers, western_ids, modern_index):
         if primary.isdigit():
             note += f' The catalogue lists {primary} primary star' + ('s.' if primary != '1' else '.')
         eastern.append(note)
-    return [[western[i] for i in western_ids], eastern]
+        context = regions.get(region, '古人以二十八宿划分天区，以各宿距星所在的赤经圈作为量度天体位置的起点。')
+        count = f'星表列有{primary}颗正星。' if primary.isdigit() else ''
+        eastern_zh.append(stories.get(name, '') + f'传统星图将{name}归入{region}。' + count + context)
+    assert all(western_zh.values()) and len(western_zh) == 88
+    return ([[western[i] for i in western_ids], eastern],
+            [[western_zh[i] for i in western_ids], eastern_zh])
 
 
 def identify(base, read, layers, points, modern_index):
@@ -84,7 +113,8 @@ def identify(base, read, layers, points, modern_index):
         western = w.get('name') or designation or f'HIP {hip}'
         chinese = e.get('name') or w.get('zh') or f'HIP {hip}'
         variants = [v['english'] for v in modern_index['common_names'].get(f'HIP {hip}', [])
-                    if v.get('references') and v.get('english') and v['english'] != western]
+                    if v.get('references') and v.get('english') and v['english'] != western
+                    and (hip, v['english']) != (65378, 'Alcor')]
         records.append(dict(i=i, hip=hip, mag=mag, names=[western, chinese],
                             aliases=variants[:2], designation=designation, cnGloss=e.get('en',''), cnAlt=w.get('zh','')))
     return records

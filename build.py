@@ -51,7 +51,7 @@ def sector(ra_deg):
 data['mansions'] = [dict(name=name, ra=start) for name, start in zip(names, starts, strict=True)]
 data['figureSectors'] = [sector(ra[c]) for _,c,_ in layers[1]]
 modern_index = json.load(urlopen(source+'modern/index.json'))
-data['histories'] = histories(layers, western_ids, modern_index)
+data['histories'], data['historiesZh'] = histories(layers, western_ids, modern_index)
 data['members'] = identify(base, read, layers, points, modern_index)
 member_coords = SkyCoord([ra[s['i']] for s in data['members']]*u.deg,
                          [dec[s['i']] for s in data['members']]*u.deg)

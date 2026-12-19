@@ -36,7 +36,7 @@ with sync_playwright() as runner:
         page.goto(Path(__file__).with_name('index.html').resolve().as_uri())
         if width==1280:
             names = page.evaluate('cities.map(c=>c[0])')
-            assert len(names)==len(set(names))==61
+            assert len(names)==len(set(names))==179
             for name in names:
                 page.select_option('#city',name)
                 assert page.inner_text('#place')==name
@@ -73,6 +73,9 @@ with sync_playwright() as runner:
         page.click('#world-view')
         x,y = page.evaluate('mapXY(0,-30)')
         earth.click(position=dict(x=x,y=y))
+        # On a phone this Atlantic point can overlap a South American city label.
+        if page.locator('#nearby button').count():
+            page.get_by_role('button',name='Exact point').click()
         page.click('#use-location')
         assert page.input_value('#city')=='custom'
         assert page.inner_text('#zone')=='UTC'
@@ -89,5 +92,36 @@ with sync_playwright() as runner:
         assert page.evaluate('live && animation===0')
         page.locator('#time').fill('660')
         assert page.evaluate('!live && minute===660')
+        page.click('#chinese')
+        assert page.evaluate("""()=>{
+          const labels=[];
+          const original=ctx.fillText;
+          ctx.fillText=function(name,...args){labels.push(name);original.call(this,name,...args)};
+          draw();ctx.fillText=original;
+          return [...'北东南西'].every(c=>labels.includes(c))&&!labels.some(n=>['N','E','S','W'].includes(n));
+        }""")
+        page.select_option('#language','zh')
+        assert page.evaluate('chinaCities.length===58 && westernZh.length===sky.layers[0].length')
+        assert page.evaluate('cities.every(c=>c[4]) && sky.historiesZh.every(group=>group.every(Boolean))')
+        page.click('#open-map')
+        page.click('#china-view')
+        x,y = page.evaluate("mapXY(...cityByName.get('Chengdu').slice(1,3))")
+        earth.click(position=dict(x=x,y=y))
+        assert page.inner_text('#choice')=='成都'
+        page.click('#use-location')
+        assert page.inner_text('#place')=='成都'
+        assert page.evaluate('minute===660 && layer===1')
+        page.select_option('#star',page.evaluate("String(sky.members.find(s=>s.hip===11767).i)"))
+        assert '勾陈一' in page.inner_text('#history')
+        page.click('#western')
+        assert '北极星' in page.inner_text('#history')
+        page.click('#live')
+        page.select_option('#language','en')
+        assert page.evaluate('layer===0 && live && byPoint.get(starId).hip===11767')
+        assert 'Polaris' in page.inner_text('#history')
+        page.select_option('#language','zh')
+        page.reload()
+        assert page.input_value('#language')=='zh'
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         assert not errors,errors
         page.close()

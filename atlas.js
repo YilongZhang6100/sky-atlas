@@ -55,7 +55,7 @@ function calculateSky(date){
     }
   }
   eclipse=eclipseAt(date.getTime());
-  el('event').textContent=eclipse?.[layer]??'';
+  el('event').textContent=eclipse?.[layer||chineseUI?1:0]??'';
   drawEclipse();
 }
 function drawEclipse(){
@@ -118,18 +118,18 @@ function setBody(i,focus=false){
   const body=sky.bodies[i];
   if(body){
     const [a,h]=body.position;
-    el('body-info').textContent=body.names[layer]+' · '+Math.abs(h).toFixed(1)+'° '+
-      (h<0?'below':'above')+' the horizon · azimuth '+a.toFixed(1)+'°'+
-      (body.illuminated===undefined?'':' · '+Math.round(body.illuminated*100)+'% illuminated');
+    el('body-info').textContent=body.names[layer||chineseUI?1:0]+' · '+Math.abs(h).toFixed(1)+'° '+
+      (h<0?tr('below the horizon','地平线以下'):tr('above the horizon','地平线以上'))+tr(' · azimuth ',' · 方位角 ')+a.toFixed(1)+'°'+
+      (body.illuminated===undefined?'':' · '+Math.round(body.illuminated*100)+tr('% illuminated','% 亮面'));
     if(focus&&h>=0){az=a;alt=h;zoom=2.3;el('planets').checked=true;}
   }else{
     el('body-info').textContent='';
   }
 }
 function bodyMenu(){
-  el('body').replaceChildren(new Option('Find the Moon or a planet…',-1));
-  sky.bodies.forEach((b,i)=>el('body').add(new Option(b.names[layer]+
-    (b.position[1]<0?' · below horizon':''),i)));
+  el('body').replaceChildren(new Option(tr('Find the Moon or a planet…','查找月球或行星…'),-1));
+  sky.bodies.forEach((b,i)=>el('body').add(new Option(b.names[layer||chineseUI?1:0]+
+    (b.position[1]<0?tr(' · below horizon',' · 地平线以下'):''),i)));
   setBody(selectedBody);
 }
 function historyCard(title,history){
@@ -142,25 +142,27 @@ function starMenu(){
   const active=visibleMembers.filter(s=>memberships[layer].has(s.i)||s.i===starId);
   const inFigure=s=>memberships[layer].get(s.i)?.includes(selected);
   active.sort((a,b)=>Number(!!inFigure(b))-Number(!!inFigure(a))||
-    a.names[layer].localeCompare(b.names[layer]));
-  const options=[new Option('Browse stars…',-1)];
+    a.names[layer].localeCompare(b.names[layer],layer?"zh-CN":"en"));
+  const options=[new Option(tr('Browse stars…','选择恒星…'),-1)];
   let group;
   for(const s of active){
-    const caption=inFigure(s)?'In the selected figure':'Across the sky';
+    const caption=inFigure(s)?tr('In the selected figure','当前星群'):tr('Across the sky','全天恒星');
     if(!group||group.label!==caption){
       group=document.createElement('optgroup');group.label=caption;options.push(group);
     }
-    group.append(new Option(s.names[layer]+(layer&&s.cnGloss?' · '+s.cnGloss:''),s.i));
+    group.append(new Option(s.names[layer]+(layer&&!chineseUI&&s.cnGloss?' · '+s.cnGloss:''),s.i));
   }
-  if(starId>=0&&points[starId][2]<=0)options.push(new Option(byPoint.get(starId).names[layer]+' · below horizon',starId));
+  if(starId>=0&&points[starId][2]<=0)options.push(new Option(byPoint.get(starId).names[layer]+tr(' · below horizon',' · 地平线以下'),starId));
   el('star').replaceChildren(...options);el('star').value=starId;
 }
 function altitudeText(v){
-  const h=horizontal(v)[1];return Math.abs(h).toFixed(1)+'° '+(h<0?'below':'above')+' the horizon';
+  const h=horizontal(v)[1];
+  if(chineseUI)return (h<0?'地平线下方':'地平线上方')+Math.abs(h).toFixed(1)+'°';
+  return Math.abs(h).toFixed(1)+'° '+(h<0?'below':'above')+' the horizon';
 }
 function starPosition(s){
   const identifier=s.designation||'HIP '+s.hip;
-  const info=layer?[s.cnGloss,s.cnAlt!==s.names[1]?s.cnAlt:'',s.names[0]]:[identifier];
+  const info=layer?[chineseUI?null:s.cnGloss,s.cnAlt!==s.names[1]?s.cnAlt:'',s.names[0]]:[identifier];
   el('lesson').textContent=[...new Set(info.filter(x=>x&&x!==s.names[layer])),
     altitudeText(points[s.i])].join(' · ');
 }
@@ -174,7 +176,9 @@ function showStar(id,focus){
   if(focus&&points[id][2]>0){[az,alt]=horizontal(points[id]);zoom=3.2;}
   starPosition(s);
   let intro='';
-  if(s.hip===11767){
+  if(chineseUI){
+    intro=starIntroZh(s);
+  }else if(s.hip===11767){
     intro=layer?'勾陈一 identifies this as the first star of 勾陈, the Curved Array in the Purple Forbidden Enclosure. 北极星 describes its position near the north celestial pole.':
       'Polaris marks the end of the Little Dipper’s handle. Northern navigators used it to find north, and its height above the horizon approximates the observer’s latitude.';
   }else if(layer&&[91262,97649].includes(s.hip)){
@@ -184,10 +188,11 @@ function showStar(id,focus){
   }else if(!layer&&s.designation){
     intro=s.names[0]+' is catalogued as '+s.designation+'. The abbreviated constellation name places the star in the Western atlas.';
   }
-  if(!layer&&s.aliases.length)intro+=' Other recorded names include '+s.aliases.join(' and ')+'.';
-  const history=owners.length?sky.histories[layer][selected]:layer?
-    'Its right ascension places it in '+sky.mansions[s.mansion].name+'宿, one of the 28 sectors used to measure positions in the Chinese sky.':
-    sky.histories[0][s.westRegion];
+  if(!chineseUI&&!layer&&s.aliases.length)intro+=' Other recorded names include '+s.aliases.join(' and ')+'.';
+  const mansion=sky.mansions[s.mansion].name+'宿';
+  const history=owners.length?historyFor(layer,selected):layer?
+    tr('Its right ascension places it in '+mansion+', one of the 28 sectors used to measure positions in the Chinese sky.',
+       '根据赤经，这颗星位于二十八宿中的'+mansion+'。'):historyFor(0,s.westRegion);
   historyCard(s.names[layer],[intro,history].filter(Boolean).join(' '));
   draw();
 }
@@ -299,8 +304,8 @@ function draw(){
     if(!force&&occupied.some(([a,b,l])=>Math.abs(x-a)<(width+l)/2+(compact?2:8)&&Math.abs(y-b)<(compact?14:19)))return;
     occupied.push([x,y,width]);ctx.strokeStyle='#0b1b29';ctx.lineWidth=3;ctx.strokeText(name,x,y);ctx.fillStyle=color;ctx.fillText(name,x,y);return true;
   }
-  ['N','E','S','W'].forEach((c,i)=>label(project(vector([90*i,2])),c,'#edc079',true));
-  const sun=project(vector(sky.sun));if(sun){ctx.fillStyle='#ffcc72';ctx.beginPath();ctx.arc(...sun,5,0,2*Math.PI);ctx.fill();label([sun[0],sun[1]-9],layer?'太阳':'Sun','#ffcf88',true);}
+  (layer||chineseUI?['北','东','南','西']:['N','E','S','W']).forEach((c,i)=>label(project(vector([90*i,2])),c,'#edc079',true));
+  const sun=project(vector(sky.sun));if(sun){ctx.fillStyle='#ffcc72';ctx.beginPath();ctx.arc(...sun,5,0,2*Math.PI);ctx.fill();label([sun[0],sun[1]-9],layer||chineseUI?'太阳':'Sun','#ffcf88',true);}
   if(mansions){
     for(const m of sky.mansions){
       for(const altitude of [4,10,16,22,28,34]){
@@ -341,7 +346,7 @@ function draw(){
         ctx.strokeStyle='#ffd78c';ctx.lineWidth=1.5;
         ctx.beginPath();ctx.arc(...p,r+3,0,2*Math.PI);ctx.stroke();
       }
-      const text=body.names[layer],color=moon?'#f3f1df':'#f4c4a2';
+      const text=body.names[layer||chineseUI?1:0],color=moon?'#f3f1df':'#f4c4a2';
       if(!label([p[0],p[1]-r-4],text,color,false,true))
         label([p[0],p[1]+r+14],text,color,i===selectedBody,true);
     });
@@ -362,17 +367,25 @@ function draw(){
   }
   if(el('labels').checked){
     const order=figures.map((_,i)=>i).sort((a,b)=>(b===selected)-(a===selected)||figures[b][2].flat().length-figures[a][2].flat().length);
-    for(const i of order){const [name,center]=figures[i];label(loc[center],name.split(' · ')[0],i===selected?'#ffd78c':'#b7d4dc');}
+    for(const i of order){const [name,center]=figures[i];label(loc[center],figureTitle(i).split(' · ')[0],i===selected?'#ffd78c':'#b7d4dc');}
   }
 }
 function figurePosition(i){
-  el('lesson').textContent=i<0?'Choose a name to bring its pattern into view.':sky.layers[layer][i][0]+' · '+Math.round(horizontal(points[sky.layers[layer][i][1]])[1])+'° altitude at the label.';
-  if(layer===1&&i>=0)el('lesson').textContent+=' The label lies in '+sky.mansions[sky.figureSectors[i]].name+'宿.';
+  if(i<0){
+    el('lesson').textContent=tr('Choose a name to bring its pattern into view.','选择名称，将星图转向该星群。');
+    return;
+  }
+  const height=Math.round(horizontal(points[sky.layers[layer][i][1]])[1]);
+  el('lesson').textContent=figureTitle(i)+' · '+tr(height+'° altitude at the label.','标注处地平高度为'+height+'°。');
+  if(layer===1){
+    const sector=sky.mansions[sky.figureSectors[i]].name+'宿';
+    el('lesson').textContent+=tr(' The label lies in '+sector+'.','标注位于'+sector+'。');
+  }
 }
 function choose(i,focus){
   setBody(-1);
   starId=-1;selected=i;el('fig').value=i;starMenu();
-  historyCard(i<0?'':sky.layers[layer][i][0],i<0?'':sky.histories[layer][i]);
+  historyCard(i<0?'':figureTitle(i),i<0?'':historyFor(layer,i));
   if(i>=0&&focus){
     const [,center,paths]=sky.layers[layer][i];
     const anchor=points[center][2]>0?center:paths.flat().find(k=>points[k][2]>0);
@@ -383,8 +396,8 @@ function choose(i,focus){
 }
 function figureMenu(keepSelected=true){
   const n=layer;
-  el('fig').replaceChildren(new Option('Browse figures…',-1));
-  sky.layers[n].map(([name,c],i)=>({name,c,i})).filter(x=>(keepSelected&&x.i===selected)||points[x.c][2]>0||sky.layers[n][x.i][2].some(path=>path.some(i=>points[i][2]>0))).sort((a,b)=>a.name.localeCompare(b.name)).forEach(x=>el('fig').add(new Option(x.name,x.i)));
+  el('fig').replaceChildren(new Option(tr('Browse figures…','选择星群…'),-1));
+  sky.layers[n].map(([name,c],i)=>({name:figureTitle(i),c,i})).filter(x=>(keepSelected&&x.i===selected)||points[x.c][2]>0||sky.layers[n][x.i][2].some(path=>path.some(i=>points[i][2]>0))).sort((a,b)=>a.name.localeCompare(b.name)).forEach(x=>el('fig').add(new Option(x.name,x.i)));
   el('fig').value=selected;
 }
 function switchLayer(n){
@@ -392,8 +405,8 @@ function switchLayer(n){
   const comparing=selected>=0 && ["Ursa Major","北斗 · Northern Dipper"].includes(sky.layers[layer][selected][0]);
   layer=n;el('western').setAttribute('aria-pressed',n===0);el('chinese').setAttribute('aria-pressed',n===1);
   bodyMenu();
-  el('ecliptic-name').textContent=n?'黄道 · Ecliptic':'Ecliptic';
-  el('event').textContent=eclipse?.[n]??'';
+  el('ecliptic-name').textContent=tr(n?'黄道 · Ecliptic':'Ecliptic','黄道');
+  el('event').textContent=eclipse?.[n||chineseUI?1:0]??'';
   updatePeakLabel();
   el('western-guide').hidden=n!==0;el('chinese-guide').hidden=n!==1;
   figureMenu(false);
@@ -401,7 +414,7 @@ function switchLayer(n){
   if(previousStar>=0){showStar(previousStar,false);return;}
   choose(counterpart,false);
   if(previousBody>=0){setBody(previousBody);draw();}
-  if(comparing)el('lesson').textContent+=n?' 北斗 (Běidǒu), the Northern Dipper. Follow the same seven stars around the bowl and along the handle.':'Ursa Major, the Great Bear. The seven Dipper stars form just part of this larger Western figure.';
+  if(comparing)el('lesson').textContent+=chineseUI?' 北斗七星由四颗斗魁星和三颗斗柄星组成，西方星图把它们画在大熊座内。':n?' 北斗 (Běidǒu), the Northern Dipper. Follow the same seven stars around the bowl and along the handle.':'Ursa Major, the Great Bear. The seven Dipper stars form just part of this larger Western figure.';
 }
 el('western').onclick=()=>switchLayer(0);el('chinese').onclick=()=>switchLayer(1);
 function selectBody(i,focus){
@@ -417,7 +430,7 @@ el('dipper').onclick=()=>{
   choose(i,false);
   const center=sky.layers[1].find(([name])=>name.endsWith(' · Northern Dipper'))[1];
   [az,alt]=horizontal(points[center]);zoom=3.2;
-  el('lesson').textContent+=' Trace the four-star bowl and three-star handle. In the Western figure these seven stars belong to Ursa Major, the Great Bear. Switch traditions here to find 北斗, the Northern Dipper.';
+  el('lesson').textContent+=chineseUI?' 观察四颗斗魁星和三颗斗柄星。切换星图体系，可以比较北斗与大熊座。':' Trace the four-star bowl and three-star handle. In the Western figure these seven stars belong to Ursa Major, the Great Bear. Switch traditions here to find 北斗, the Northern Dipper.';
   draw();
 };
 function pan(x,y){az+=x;alt=Math.max(0,Math.min(90,alt+y));draw();}
@@ -473,13 +486,13 @@ function updateTime(value){
   el('time').value=minute;
   const stamp=(live || !Number.isInteger(minute) ? secondFormat : clockFormat).format(date);
   el('stamp').textContent=stamp;el('time').setAttribute('aria-valuetext',stamp);
-  el('orion-info').textContent='Alnilam, the middle star of Orion’s Belt, is '+altitudeText(points[beltStar])+'.';
-  el('sun-state').textContent=sky.sun[1]>=0?'☉  Daylight hidden':sky.sun[1]>-18?'Twilight':'Night sky';
+  el('orion-info').textContent=tr('Alnilam, the middle star of Orion’s Belt, is ','猎户腰带中间的参宿二位于')+altitudeText(points[beltStar])+tr('.','。');
+  el('sun-state').textContent=sky.sun[1]>=0?tr('☉  Daylight hidden','☉  已隐去日光'):sky.sun[1]>-18?tr('Twilight','晨昏光'):tr('Night sky','夜空');
   draw();
 }
 let animation=0, live=false, liveTimer;
 function updatePlayLabel(){
-  el('play').textContent=minute===1440?'↻ Replay':'▶ Play';
+  el('play').textContent=minute===1440?tr('↻ Replay','↻ 重播'):tr('▶ Play','▶ 播放');
 }
 function pauseTime(){
   cancelAnimationFrame(animation);
@@ -515,7 +528,7 @@ el('play').onclick=()=>{
   if(wasPlaying)return;
   if(minute>=1440)updateTime(0);
   const start=performance.now(),first=minute;
-  el('play').textContent='Ⅱ Pause';
+  el('play').textContent=tr('Ⅱ Pause','Ⅱ 暂停');
   function tick(now){
     // One second of playback advances the local clock by 30 minutes.
     const next=Math.min(1440,Math.floor(first+Math.max(0,now-start)*.03));
