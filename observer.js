@@ -120,6 +120,34 @@ function cityMenu() {
   }
   el('city').add(new Option(tr('Custom coordinates','自选坐标'),'custom'));
 }
+// These actions stay in the page, including when the host disallows form submission.
+function bindFields(button, ids, apply) {
+  const fields = ids.map(el);
+  const notice = el('notice');
+  for (const field of fields) {
+    field.oninput = () => {
+      field.setCustomValidity('');
+      notice.textContent = '';
+    };
+    field.onkeydown = e => {
+      if (e.key==='Enter' && !e.isComposing) {
+        e.preventDefault();
+        el(button).click();
+      }
+    };
+  }
+  el(button).onclick = () => {
+    const invalid = fields.find(field => !field.validity.valid);
+    notice.classList.toggle('error',Boolean(invalid));
+    if (invalid) {
+      notice.textContent = invalid.validationMessage;
+      invalid.reportValidity();
+      return;
+    }
+    apply(...fields);
+  };
+}
+
 function initObserver() {
   cityMenu();
   el('city').value='Providence';
@@ -132,23 +160,25 @@ function initObserver() {
       changeLocation(cities.find(city=>city[0]===el('city').value));
     }
   };
-  el('custom').onsubmit = e => {
-    e.preventDefault();
-    changeLocation(['Custom location',el('latitude').valueAsNumber,el('longitude').valueAsNumber,'UTC']);
-  };
-  el('start').oninput = () => el('start').setCustomValidity('');
-  el('time-window').onsubmit = e => {
-    e.preventDefault();
-    const choices = parseStart(el('start').value);
+  bindFields('apply-location',['latitude','longitude'],(lat,lon) => {
+    changeLocation(['Custom location',lat.valueAsNumber,lon.valueAsNumber,'UTC']);
+  });
+  bindFields('set-start',['start'],input => {
+    const choices = parseStart(input.value);
+    const notice = el('notice');
     if (!choices.length) {
-      el('start').setCustomValidity(tr('This local time is skipped by a clock change. Choose another time.','当地时钟调整时跳过了这个时间，请另选时间。'));
-      el('start').reportValidity();
+      notice.classList.add('error');
+      notice.textContent = tr('This local time is skipped by a clock change. Choose another time.','当地时钟调整时跳过了这个时间，请另选时间。');
+      input.setCustomValidity(notice.textContent);
+      input.reportValidity();
       return;
     }
     const match = choices.includes(startMs) ? startMs : choices[0];
     setWindow(match);
-    if (choices.length>1) el('notice').textContent=tr('Repeated local hour. Using ','当地时间重复，已选用 ')+clockFormat.format(match);
-  };
+    const message = choices.length>1 ? tr('Repeated local hour. Using ','当地时间重复，已选用 ') :
+      tr('Start set to ','起始时间已设为 ');
+    notice.textContent = message+clockFormat.format(match);
+  });
   el('now').onclick = () => setWindow(nowMinute());
   el('peak').onclick = () => {
     pauseTime();

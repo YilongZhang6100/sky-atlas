@@ -200,10 +200,13 @@ function draw(){
   const w=canvas.clientWidth,h=canvas.clientHeight,d=devicePixelRatio;
   canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);ctx.scale(d,d);
   const scale=Math.min(w,h)*.445*zoom,forward=vector([az,alt]),right=vector([az+90,0]),up=vector([az,alt+90]);
+  // Move the horizon down without tilting the local coordinate frame. The
+  // offset fades to zero as the view approaches the overhead projection.
+  const originY=h/2+Math.min(.33*h,.36*w)*(1-Math.tan(alt*rad/2));
   function project(v){
     const depth=1+dot(v,forward);
     if(depth<.05||v[2]<-1e-8)return null;
-    return [w/2+scale*dot(v,right)/depth,h/2-scale*dot(v,up)/depth];
+    return [w/2+scale*dot(v,right)/depth,originY-scale*dot(v,up)/depth];
   }
   const loc=points.map(project);
   function stroke(a,b,color,width){
@@ -456,6 +459,7 @@ canvas.onlostpointercapture=()=>{drag=null;pointerStart=null;};
 canvas.onkeydown=e=>{const step={ArrowLeft:[-10,0],ArrowRight:[10,0],ArrowUp:[0,10],ArrowDown:[0,-10]}[e.key];if(step){e.preventDefault();pan(...step);}};
 el('plus').onclick=()=>{zoom=Math.min(5,zoom*1.3);draw();};
 el('minus').onclick=()=>{zoom=Math.max(1,zoom/1.3);draw();};
+el('ground').onclick=()=>{alt=0;zoom=1;draw();};
 el('reset').onclick=()=>{az=180;alt=90;zoom=1;choose(-1,false);};
 el('star-labels').onchange=el('ecliptic').onchange=el('mansions').onchange=el('lines').onchange=el('labels').onchange=draw;
 
