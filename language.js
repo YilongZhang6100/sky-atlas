@@ -64,6 +64,7 @@ function initLanguage(){
     else choose(selected,false);
     if(body>=0)setBody(body);
     updateTime(minute);
+    updateResults();
   }
   selector.onchange=()=>{
     changeLanguage();

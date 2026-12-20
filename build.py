@@ -52,11 +52,11 @@ data['mansions'] = [dict(name=name, ra=start) for name, start in zip(names, star
 data['figureSectors'] = [sector(ra[c]) for _,c,_ in layers[1]]
 modern_index = json.load(urlopen(source+'modern/index.json'))
 data['histories'], data['historiesZh'] = histories(layers, western_ids, modern_index)
-data['members'] = identify(base, read, layers, points, modern_index)
+data['members'] = identify(base, read, layers, points, modern_index, catalog)
 member_coords = SkyCoord([ra[s['i']] for s in data['members']]*u.deg,
                          [dec[s['i']] for s in data['members']]*u.deg)
 for s, region in zip(data['members'], member_coords.get_constellation(short_name=True), strict=True):
     s['westRegion'] = western_ids.index(region)
     s['mansion'] = sector(ra[s['i']])
 (root/'sky.js').write_text('const sky = '+json.dumps(data,ensure_ascii=False,separators=(',',':'))+';\n')
-print(len(catalog), 'stars and', len(data['mansions']), 'mansion boundaries in J2000 coordinates')
+print(len(data['members']), 'searchable stars and', len(data['mansions']), 'mansion boundaries in J2000 coordinates')

@@ -138,23 +138,6 @@ function historyCard(title,history){
   el('source').hidden=!history;
   el('source').href=cultureSource+(layer?'chinese':'modern')+'/description.md';
 }
-function starMenu(){
-  const active=visibleMembers.filter(s=>memberships[layer].has(s.i)||s.i===starId);
-  const inFigure=s=>memberships[layer].get(s.i)?.includes(selected);
-  active.sort((a,b)=>Number(!!inFigure(b))-Number(!!inFigure(a))||
-    a.names[layer].localeCompare(b.names[layer],layer?"zh-CN":"en"));
-  const options=[new Option(tr('Browse stars…','选择恒星…'),-1)];
-  let group;
-  for(const s of active){
-    const caption=inFigure(s)?tr('In the selected figure','当前星群'):tr('Across the sky','全天恒星');
-    if(!group||group.label!==caption){
-      group=document.createElement('optgroup');group.label=caption;options.push(group);
-    }
-    group.append(new Option(s.names[layer]+(layer&&!chineseUI&&s.cnGloss?' · '+s.cnGloss:''),s.i));
-  }
-  if(starId>=0&&points[starId][2]<=0)options.push(new Option(byPoint.get(starId).names[layer]+tr(' · below horizon',' · 地平线以下'),starId));
-  el('star').replaceChildren(...options);el('star').value=starId;
-}
 function altitudeText(v){
   const h=horizontal(v)[1];
   if(chineseUI)return (h<0?'地平线下方':'地平线上方')+Math.abs(h).toFixed(1)+'°';
@@ -162,9 +145,10 @@ function altitudeText(v){
 }
 function starPosition(s){
   const identifier=s.designation||'HIP '+s.hip;
-  const info=layer?[chineseUI?null:s.cnGloss,s.cnAlt!==s.names[1]?s.cnAlt:'',s.names[0]]:[identifier];
+  const info=layer?[s.cnAlt,s.names[0],identifier]:[s.names[1],s.cnAlt,identifier];
   el('lesson').textContent=[...new Set(info.filter(x=>x&&x!==s.names[layer])),
     altitudeText(points[s.i])].join(' · ');
+  showTransit(s);
 }
 function showStar(id,focus){
   if(id<0){choose(selected,false);return;}
@@ -172,11 +156,14 @@ function showStar(id,focus){
   const s=byPoint.get(id), owners=memberships[layer].get(id)||[];
   starId=id;
   selected=owners.includes(selected)?selected:(owners[0]??-1);
-  el('fig').value=selected;starMenu();
+  figureMenu();starMenu();
   if(focus&&points[id][2]>0){[az,alt]=horizontal(points[id]);zoom=3.2;}
   starPosition(s);
   let intro='';
-  if(chineseUI){
+  if(s.hip===80763){
+    intro=tr('Antares is the red star at the heart of Scorpius. In the Chinese sky it is the middle of the three stars of 心宿, also called 大火 (Great Fire).',
+             '心宿二又名大火，是心宿三星中间的红色恒星。在西方星图中，它位于天蝎座的心脏。');
+  }else if(chineseUI){
     intro=starIntroZh(s);
   }else if(s.hip===11767){
     intro=layer?'勾陈一 identifies this as the first star of 勾陈, the Curved Array in the Purple Forbidden Enclosure. 北极星 describes its position near the north celestial pole.':
@@ -287,13 +274,13 @@ function draw(){
   }
   hitStars=[];
   for(const s of extraStars){
-    if(!memberships[layer].has(s.i))continue;
+    if(!memberships[layer].has(s.i)&&s.i!==starId)continue;
     const p=loc[s.i];if(!p)continue;
     ctx.fillStyle='#9faebb';ctx.beginPath();ctx.arc(...p,1,0,2*Math.PI);ctx.fill();
   }
   for(const s of visibleMembers){
     const p=loc[s.i];
-    if(p&&(memberships[layer].has(s.i)||s.i===starId))hitStars.push([p,s]);
+    if(p&&(plotted.has(s.i)||memberships[layer].has(s.i)||s.i===starId))hitStars.push([p,s]);
   }
   if(starId>=0&&loc[starId]){
     ctx.strokeStyle='#ffd78c';ctx.lineWidth=1.4;ctx.beginPath();ctx.arc(...loc[starId],7,0,2*Math.PI);ctx.stroke();
@@ -355,17 +342,20 @@ function draw(){
     });
   }
   if(el('star-labels').checked){
+    // Reserve the selected star's ring so a nearby star cannot label over it.
+    if(starId>=0&&loc[starId])occupied.push([...loc[starId],18]);
     const stars=[...hitStars].sort((a,b)=>Number(b[1].i===starId)-Number(a[1].i===starId)||
       Number(b[1].hip===11767)-Number(a[1].hip===11767));
     for(const [[x,y],s] of stars){
       const priority=s.i===starId;
-      const limit=zoom<1.5?.9:zoom<2.5?2.8:zoom<4?4.5:Infinity;
+      const limit=zoom<1.5?1.5:zoom<2.5?2.8:zoom<4?4.5:Infinity;
       if(!priority&&s.hip!==11767&&(s.mag??9)>limit)continue;
       const name=s.names[layer];
-      ctx.font='12px system-ui';
-      const offset=ctx.measureText(name).width/2+6;
-      if(!label([x+offset,y-5],name,'#f0d9a7',priority,true))
-        label([x-offset,y-5],name,'#f0d9a7',priority,true);
+      ctx.font=priority?'14px system-ui':'12px system-ui';
+      const offset=ctx.measureText(name).width/2+(priority?12:6);
+      const color=priority?'#ffcb72':'#f0d9a7';
+      if(!label([x+offset,y-5],name,color,priority,!priority))
+        label([x-offset,y-5],name,color,priority,!priority);
     }
   }
   if(el('labels').checked){
@@ -387,6 +377,7 @@ function figurePosition(i){
 }
 function choose(i,focus){
   setBody(-1);
+  el('star-peak').hidden=true;
   starId=-1;selected=i;el('fig').value=i;starMenu();
   historyCard(i<0?'':figureTitle(i),i<0?'':historyFor(layer,i));
   if(i>=0&&focus){
@@ -406,7 +397,7 @@ function figureMenu(keepSelected=true){
 function switchLayer(n){
   const previousStar=starId,previousBody=selectedBody;
   const comparing=selected>=0 && ["Ursa Major","北斗 · Northern Dipper"].includes(sky.layers[layer][selected][0]);
-  layer=n;el('western').setAttribute('aria-pressed',n===0);el('chinese').setAttribute('aria-pressed',n===1);
+  layer=n;updateResults();el('western').setAttribute('aria-pressed',n===0);el('chinese').setAttribute('aria-pressed',n===1);
   bodyMenu();
   el('ecliptic-name').textContent=tr(n?'黄道 · Ecliptic':'Ecliptic','黄道');
   el('event').textContent=eclipse?.[n||chineseUI?1:0]??'';
@@ -426,7 +417,7 @@ function selectBody(i,focus){
 el('body').onchange=e=>selectBody(+e.target.value,true);
 el('planets').onchange=()=>{if(!el('planets').checked)setBody(-1);draw();};
 el('galaxy').onchange=draw;
-el('star').onchange=e=>showStar(+e.target.value,true);
+el('star').onchange=e=>{clearSearch();showStar(+e.target.value,true);};
 el('fig').onchange=e=>choose(+e.target.value,true);
 el('dipper').onclick=()=>{
   const i=sky.layers[layer].findIndex(([name])=>layer?name.endsWith(' · Northern Dipper'):name==='Ursa Major');
@@ -471,13 +462,14 @@ function updateTime(value){
   const nextVisible=sortedMembers.filter(s=>points[s.i][2]>0);
   if(nextVisible.length!==visibleMembers.length||nextVisible.some((s,i)=>s!==visibleMembers[i])){
     visibleMembers=nextVisible;
-    if(!live||document.activeElement!==el('star'))starMenu();
+    updateMenuAltitude();
   }
   const dipperCenter=sky.layers[1].find(([name])=>name.endsWith(' · Northern Dipper'))[1];
   el('dipper').hidden=points[dipperCenter][2]<0;
   if(!live||document.activeElement!==el('body'))bodyMenu();
   else setBody(selectedBody);
   if(!live||document.activeElement!==el('fig'))figureMenu();
+  updateResultPositions();
   if(starId>=0)starPosition(byPoint.get(starId));
   else if(selected>=0)figurePosition(selected);
   const pole=rotate(baseMeridians[0][180]);
@@ -547,7 +539,6 @@ for(const id of ['fig','star','body']){
   el(id).addEventListener('keydown',pausePlayback);
   el(id).addEventListener('blur',()=>{
     if(id==='fig')figureMenu();
-    if(id==='star')starMenu();
     if(id==='body')bodyMenu();
   });
 }

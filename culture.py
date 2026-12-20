@@ -1,4 +1,4 @@
-"""Build cultural notes and identify the stars at figure vertices."""
+"""Build cultural notes and identify the stars in the chart and figure outlines."""
 import json
 import re
 from urllib.request import urlopen
@@ -89,17 +89,18 @@ def histories(layers, western_ids, modern_index):
             [[western_zh[i] for i in western_ids], eastern_zh])
 
 
-def identify(base, read, layers, points, modern_index):
+def identify(base, read, layers, points, modern_index, plotted):
     def key(p):
         return round(p[0] % 360, 4), p[1]
 
     vertices = {i for layer in layers for _, _, paths in layer for path in paths for i in path}
+    wanted = vertices.union(i for i, _ in plotted)
     catalog = {key(x['geometry']['coordinates']): x for x in read('stars.8')}
     west, east = [json.load(urlopen(base+'data/'+name+'.json'))
                   for name in ['starnames', 'starnames.cn']]
     records = []
     for coord, i in points.items():
-        if i not in vertices:
+        if i not in wanted:
             continue
         row = catalog.get(key(coord))
         if row:
@@ -112,9 +113,20 @@ def identify(base, read, layers, points, modern_index):
         designation = ' '.join(filter(None, [w.get('desig'), w.get('c')]))
         western = w.get('name') or designation or f'HIP {hip}'
         chinese = e.get('name') or w.get('zh') or f'HIP {hip}'
+        # Show the numbered Heart name on the chart and retain the older name.
+        alternate = w.get('zh', '')
+        if hip == 80763:
+            chinese, alternate = alternate, chinese
         variants = [v['english'] for v in modern_index['common_names'].get(f'HIP {hip}', [])
                     if v.get('references') and v.get('english') and v['english'] != western
                     and (hip, v['english']) != (65378, 'Alcor')]
+        search = [e.get('pinyin'), w.get('hd')]
+        if w.get('flam') and w.get('c'):
+            search.append(w['flam']+' '+w['c'])
+        if hip == 80763:
+            search.extend(['Xin Xiu Er', 'Alpha Scorpii'])
         records.append(dict(i=i, hip=hip, mag=mag, names=[western, chinese],
-                            aliases=variants[:2], designation=designation, cnGloss=e.get('en',''), cnAlt=w.get('zh','')))
+                            aliases=variants[:2], designation=designation, cnGloss=e.get('en',''), cnAlt=alternate,
+                            search=[v for v in search if v and v!=designation]))
+    assert len(records) == len({s["hip"] for s in records}) == len(wanted)
     return records

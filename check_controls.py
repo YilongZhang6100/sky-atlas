@@ -8,7 +8,7 @@ policy = 'sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox allo
 
 
 def serve(route):
-    name = route.request.url.split('/')[-1]
+    name = route.request.url.split('/')[-1].split('?')[0]
     if name == 'favicon.ico':
         return route.fulfill(status=204)
     route.fulfill(path=root / name, headers={'Content-Security-Policy': policy})
