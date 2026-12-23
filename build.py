@@ -1,7 +1,6 @@
 """Build a J2000 catalogue for the interactive atlas; inputs pinned to a catalogue revision."""
 import json
 from culture import histories, identify, source
-from overlays import milky_way
 from pathlib import Path
 from urllib.request import urlopen
 import numpy as np
@@ -31,9 +30,6 @@ for suffix in ['', '.cn']:
     layers.append(layer)
 ra, dec = np.array(list(points)).T
 data = dict(points=list(points), stars=catalog, layers=layers)
-mw = read('mw')
-data['milkyWay'] = [upper + lower for upper, lower in
-                    zip(milky_way(mw), milky_way(mw, -1), strict=True)]
 # J2000 equatorial meridians, using the determinative stars in Stellarium's
 # Chinese sky culture (skycultures/chinese/index.json, lunar_system).
 names = '角亢氐房心尾箕斗牛女虚危室壁奎娄胃昴毕觜参井鬼柳星张翼轸'

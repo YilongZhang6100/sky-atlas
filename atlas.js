@@ -204,27 +204,7 @@ function draw(){
     let last;
     for(let a=0;a<=360;a+=2){const p=project(vector([a,elevation]));stroke(last,p,color,1);last=p;}
   }
-  if(el('galaxy').checked){
-    for(const rings of sky.milkyWay){
-      ctx.beginPath();
-      for(const ring of rings){
-        let started=false;
-        let prev=rotate(ring[ring.length-1]);
-        const vertex=v=>{
-          const p=project(v);if(!p)return;
-          if(started)ctx.lineTo(...p);else{ctx.moveTo(...p);started=true;}
-        };
-        for(const raw of ring){
-          const v=rotate(raw);
-          if((v[2]>=0)!==(prev[2]>=0))vertex(horizonIntersection(prev,v));
-          if(v[2]>=0)vertex(v);
-          prev=v;
-        }
-        if(started)ctx.closePath();
-      }
-      ctx.fillStyle='rgba(158,185,208,.135)';ctx.fill('evenodd');
-    }
-  }
+  if(el('galaxy').checked)milkyWay.render(w,h,originY,scale,forward,right,up);
   ring(0,'#c79f66');ring(30,'#243c4d');ring(60,'#243c4d');
   function curve(path,color,width){
     ctx.beginPath();
@@ -282,17 +262,43 @@ function draw(){
     const p=loc[s.i];
     if(p&&(plotted.has(s.i)||memberships[layer].has(s.i)||s.i===starId))hitStars.push([p,s]);
   }
-  if(starId>=0&&loc[starId]){
-    ctx.strokeStyle='#ffd78c';ctx.lineWidth=1.4;ctx.beginPath();ctx.arc(...loc[starId],7,0,2*Math.PI);ctx.stroke();
-  }
   const occupied=[];
-  function label(p,name,color,force=false,compact=false){
+  const selectedPoint=starId>=0?loc[starId]:null;
+  if(selectedPoint){
+    const [x,y]=selectedPoint;
+    const halo=ctx.createRadialGradient(x,y,3,x,y,22);
+    halo.addColorStop(0,'rgba(255,209,124,.58)');
+    halo.addColorStop(1,'rgba(255,197,98,0)');
+    ctx.fillStyle=halo;ctx.fillRect(x-22,y-22,44,44);
+    ctx.beginPath();ctx.arc(x,y,5,0,2*Math.PI);ctx.fillStyle='#fff4cf';ctx.fill();
+    ctx.strokeStyle='#ffd78c';ctx.lineWidth=1.6;
+    ctx.beginPath();ctx.arc(x,y,11,0,2*Math.PI);ctx.stroke();
+    occupied.push([x,y,27,17]);
+  }
+  function label(p,name,color,force=false,compact=false,highlight=false){
     if(!p)return;
-    ctx.font=compact?'12px system-ui':'14px system-ui';ctx.textAlign='center';
+    ctx.font=highlight?'600 17px system-ui':compact?'12px system-ui':'14px system-ui';
+    ctx.textAlign='center';
     const width=ctx.measureText(name).width, [x,y]=p;
-    if(x-width/2<2||x+width/2>w-2||y<12||y>h-6)return;
-    if(!force&&occupied.some(([a,b,l])=>Math.abs(x-a)<(width+l)/2+(compact?2:8)&&Math.abs(y-b)<(compact?14:19)))return;
-    occupied.push([x,y,width]);ctx.strokeStyle='#0b1b29';ctx.lineWidth=3;ctx.strokeText(name,x,y);ctx.fillStyle=color;ctx.fillText(name,x,y);return true;
+    if(x-width/2<2||x+width/2>w-2||y<(highlight?18:12)||y>h-6)return;
+    if(!force&&occupied.some(([a,b,l,pad])=>Math.abs(x-a)<(width+l)/2+pad&&Math.abs(y-b)<14+pad/2))return;
+    occupied.push([x,y,width,highlight?18:compact?5:9]);
+    ctx.strokeStyle='#081726';ctx.lineWidth=highlight?5:3;ctx.strokeText(name,x,y);
+    ctx.fillStyle=color;ctx.fillText(name,x,y);
+    return true;
+  }
+  // Leave anonymous points searchable. Only a selected Western star can
+  // display its Hipparcos identifier on the sky.
+  if(selectedPoint&&el('star-labels').checked){
+    const name=byPoint.get(starId).names[layer];
+    const [x,y]=selectedPoint;
+    if((!layer||!name.startsWith('HIP '))&&x>=0&&x<w&&y>=0&&y<h){
+      ctx.font='600 17px system-ui';
+      const half=ctx.measureText(name).width/2;
+      const side=x+2*half+20<=w?1:-1;
+      const tx=Math.max(half+4,Math.min(w-half-4,x+side*(half+17)));
+      label([tx,Math.max(19,Math.min(h-7,y+5))],name,'#ffda8f',true,false,true);
+    }
   }
   (layer||chineseUI?['北','东','南','西']:['N','E','S','W']).forEach((c,i)=>label(project(vector([90*i,2])),c,'#edc079',true));
   const sun=project(vector(sky.sun));if(sun){ctx.fillStyle='#ffcc72';ctx.beginPath();ctx.arc(...sun,5,0,2*Math.PI);ctx.fill();label([sun[0],sun[1]-9],layer||chineseUI?'太阳':'Sun','#ffcf88',true);}
@@ -342,20 +348,26 @@ function draw(){
     });
   }
   if(el('star-labels').checked){
-    // Reserve the selected star's ring so a nearby star cannot label over it.
-    if(starId>=0&&loc[starId])occupied.push([...loc[starId],18]);
-    const stars=[...hitStars].sort((a,b)=>Number(b[1].i===starId)-Number(a[1].i===starId)||
-      Number(b[1].hip===11767)-Number(a[1].hip===11767));
-    for(const [[x,y],s] of stars){
-      const priority=s.i===starId;
-      const limit=zoom<1.5?1.5:zoom<2.5?2.8:zoom<4?4.5:Infinity;
-      if(!priority&&s.hip!==11767&&(s.mag??9)>limit)continue;
+    // hitStars is brightness ordered. Reserve room between labels and keep
+    // the same surface density on phone and desktop even at maximum zoom.
+    const limit=zoom<1.5?1.5:zoom<2.5?2.8:zoom<4?3.6:4.3;
+    let remaining=Math.max(10,Math.floor(w*h/9500));
+    for(const [[x,y],s] of hitStars){
+      if(s.i===starId||x<0||y<0||x>=w||y>=h)continue;
+      if(s.hip!==11767&&(s.mag??9)>limit)continue;
       const name=s.names[layer];
-      ctx.font=priority?'14px system-ui':'12px system-ui';
-      const offset=ctx.measureText(name).width/2+(priority?12:6);
-      const color=priority?'#ffcb72':'#f0d9a7';
-      if(!label([x+offset,y-5],name,color,priority,!priority))
-        label([x-offset,y-5],name,color,priority,!priority);
+      if(name.startsWith('HIP '))continue;
+      ctx.font='12px system-ui';
+      const half=ctx.measureText(name).width/2;
+      for(const side of [1,-1]){
+        const tx=x+side*(half+6);
+        if(occupied.some(([a,b,l])=>Math.abs(tx-a)<(2*half+l)/2+14&&Math.abs(y-5-b)<25))continue;
+        if(label([tx,y-5],name,'#f0d9a7',false,true)){
+          remaining--;
+          break;
+        }
+      }
+      if(!remaining)break;
     }
   }
   if(el('labels').checked){
@@ -446,7 +458,7 @@ canvas.onpointerup=e=>{
   }
   pointerStart=null;drag=null;
 };
-canvas.onlostpointercapture=()=>{drag=null;pointerStart=null;};
+canvas.onlostpointercapture=()=>{drag=null;pointerStart=null;draw();};
 canvas.onkeydown=e=>{const step={ArrowLeft:[-10,0],ArrowRight:[10,0],ArrowUp:[0,10],ArrowDown:[0,-10]}[e.key];if(step){e.preventDefault();pan(...step);}};
 el('plus').onclick=()=>{zoom=Math.min(5,zoom*1.3);draw();};
 el('minus').onclick=()=>{zoom=Math.max(1,zoom/1.3);draw();};
@@ -491,8 +503,10 @@ function updatePlayLabel(){
   el('play').textContent=minute===1440?tr('↻ Replay','↻ 重播'):tr('▶ Play','▶ 播放');
 }
 function pauseTime(){
+  const playing=animation;
   cancelAnimationFrame(animation);
   animation=0;
+  if(playing)draw();
   clearTimeout(liveTimer);
   live=false;
   el('live').setAttribute('aria-pressed','false');

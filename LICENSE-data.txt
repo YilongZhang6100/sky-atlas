@@ -31,3 +31,14 @@ https://www.naturalearthdata.com/
 
 Astronomy Engine 2.1.19 by Don Cross is distributed under the MIT license.
 See the notice in astronomy.browser.min.js.
+
+Milky Way background (supersedes the previous outline contours)
+NASA's Scientific Visualization Studio, visualization by Ernie Wright (USRA),
+Deep Star Maps 2020, visualization 4851, Milky Way in celestial coordinates.
+https://svs.gsfc.nasa.gov/4851/
+The background omits the bright Hipparcos and Tycho stars. It includes Gaia
+Data Release 2 (ESA/Gaia/DPAC). The atlas encodes the supplied 4K OpenEXR
+data as WebP, adjusts brightness and tint, and reprojects it for the observer.
+These display settings are not a photometric calibration.
+Data and acknowledgements for the Gaia mission
+https://www.cosmos.esa.int/web/gaia/dr2

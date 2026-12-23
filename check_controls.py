@@ -21,6 +21,7 @@ def test(browser, width):
     page.on('pageerror',lambda error:errors.append(str(error)))
     page.route('https://atlas.invalid/**',serve)
     page.goto('https://atlas.invalid/index.html')
+    page.wait_for_function('milkyWay.ready()')
     page.click('#live')
     page.fill('#start','2026-12-11T12:00')
     page.click('#set-start')
